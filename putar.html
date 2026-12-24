@@ -21,16 +21,23 @@ function stop(){for(const k in v)lepas(+k);held.clear();ped=false;if(aud)aud.pau
 let ac;
 let sumber="",buf,out,v={},held=new Set,ped=false;
 const N={C:0,"D#":3,"F#":6,A:9};
-async function muat(){if(buf)return;const t={};for(const k in window.S||{}){const x=k.match(/^([A-G]#?)(\d)/);t[12*(+x[2]+1)+N[x[1]]]=await ac.decodeAudioData(Uint8Array.from(atob(S[k]),y=>y.charCodeAt(0)).buffer)}buf=t;out=ac.createDynamicsCompressor();out.connect(ac.destination)}
+let bus,kuat=1;
+function studio(){if(bus)return bus;bus=ac.createGain();const hp=ac.createBiquadFilter();hp.type="highpass";hp.frequency.value=35;
+ const k=ac.createDynamicsCompressor();k.threshold.value=-14;k.ratio.value=6;k.attack.value=.005;const vol=ac.createGain();vol.gain.value=1.4;
+ const lim=ac.createDynamicsCompressor();lim.threshold.value=-2;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;
+ bus.connect(hp);hp.connect(k);k.connect(vol);vol.connect(lim);lim.connect(ac.destination);
+ const n=Math.floor(ac.sampleRate*1.2),ir=ac.createBuffer(2,n,ac.sampleRate);for(let h=0;h<2;h++){const d=ir.getChannelData(h);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
+ const cv=ac.createConvolver(),w=ac.createGain();cv.buffer=ir;w.gain.value=.15;hp.connect(w);w.connect(cv);cv.connect(k);return bus}
+async function muat(){if(buf)return;const t={};for(const k in window.S||{}){const x=k.match(/^([A-G]#?)(\d)/);t[12*(+x[2]+1)+N[x[1]]]=await ac.decodeAudioData(Uint8Array.from(atob(S[k]),y=>y.charCodeAt(0)).buffer)}buf=t;out=studio()}
 function lepas(n){const o=v[n];if(!o)return;o.g.gain.setTargetAtTime(0,ac.currentTime,.15);o.s.stop(ac.currentTime+1.5);delete v[n]}
 function nada(d){const s=d[0]&240,n=d[1];if(s==176){if(n==64){ped=d[2]>=64;if(!ped)for(const k in v)if(!held.has(+k))lepas(+k)}return}
  if(s!=144||!d[2]){held.delete(n);if(!ped)lepas(n);return}
  const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);held.add(n);const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),x=d[2]/127,o=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();
  o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);f.frequency.value=800+x*x*15000;a.gain.value=.15+x*.8;o.connect(f);f.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
-$("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext();ac.resume();const asli=au;if($("gp").checked)au="";
- if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au=""}catch(e){au=""}}
+$("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;if($("gp").checked)au="";
+ if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(6,.9/pk)}catch(e){au=""}}
  const pakai=au;au=asli;sumber=pakai;if(!pakai){say("Memuat grand piano…");await muat()}
- aud=sumber?new Audio(sumber):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
+ aud=sumber?new Audio(sumber):null;if(aud){const q=ac.createGain();q.gain.value=kuat;ac.createMediaElementSource(aud).connect(q);q.connect(studio())}if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar suara asli…":"Memutar dengan grand piano…")};
 $("stop").onclick=stop;
 $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const d=JSON.parse(await f.text());if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;au=d.au||"";say("Rekaman dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman piano.")}$("f").value=""};
@@ -43,7 +50,7 @@ function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!
  const t=mode?now()-t0:0,px=Y/3000;
  if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(!sumber){if(outs().length&&!$("gp").checked)outs().forEach(o=>o.send(d));else nada(d)}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
  for(const o of notes){const p=pos[o.n];if(!p)continue;const e=o.e??t;bar(o.n,p,Y-(e-t)*px,(e-o.s)*px,Y)}
- for(const n of down)if(pos[n]&&sp.length<60&&Math.random()<.3)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
+ for(const n of down)if(pos[n]&&sp.length<20&&Math.random()<.15)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
  g.globalCompositeOperation="lighter";sp=sp.filter(q=>(q.a-=.03)>0);for(const q of sp){q.x+=q.vx;q.y+=q.vy;q.vy+=.12;g.fillStyle=warna(q.n,q.a);g.fillRect(q.x,q.y,3,3)}g.globalCompositeOperation="source-over";
  for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?warna(n,1):b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
  requestAnimationFrame(frame)}
