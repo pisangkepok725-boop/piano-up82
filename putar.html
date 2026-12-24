@@ -1,7 +1,8 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Pemutar Rekaman Piano</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="play">Putar</button><button id="stop">Berhenti</button><button id="open">Buka</button><input id="f" type="file" accept=".txt" hidden><a href="rekam.html" style="color:#f3ead9">Ke perekam</a><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih rekaman: <input id="f" type="file"></label><a href="rekam.html" style="color:#f3ead9">Ke perekam</a><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+<script src="sampel.js"></script>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let au="",mr,aud,mulai=false,m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -16,25 +17,31 @@ function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)
  if(mode!="rec")return;ev.push([t,d]);
  if(s==176)return;if(open[n]){open[n].e=t;delete open[n]}if(on){open[n]={n,s:t,e:null};notes.push(open[n])}}
 function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o.send([176|h,123,0])}});down.clear()}
-function stop(){if(aud)aud.pause();if(mode){quiet();say("Berhenti.")}mode="";$("play").classList.remove("on")}
+function stop(){for(const k in v)lepas(+k);held.clear();ped=false;if(aud)aud.pause();if(mode){quiet();say("Berhenti.")}mode="";$("play").classList.remove("on")}
 let ac;
-function beep(n,v){const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime;o.type="triangle";o.frequency.value=440*Math.pow(2,(n-69)/12);a.gain.setValueAtTime(v/600,t);a.gain.exponentialRampToValueAtTime(.001,t+1.2);o.connect(a);a.connect(ac.destination);o.start(t);o.stop(t+1.2)}
-$("play").onclick=()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext();ac.resume();
+let buf,out,v={},held=new Set,ped=false;
+const N={C:0,"D#":3,"F#":6,A:9};
+async function muat(){if(buf)return;const t={};for(const k in window.S||{}){const x=k.match(/^([A-G]#?)(\d)/);t[12*(+x[2]+1)+N[x[1]]]=await ac.decodeAudioData(Uint8Array.from(atob(S[k]),y=>y.charCodeAt(0)).buffer)}buf=t;out=ac.createDynamicsCompressor();out.connect(ac.destination)}
+function lepas(n){const o=v[n];if(!o)return;o.g.gain.setTargetAtTime(0,ac.currentTime,.15);o.s.stop(ac.currentTime+1.5);delete v[n]}
+function nada(d){const s=d[0]&240,n=d[1];if(s==176){if(n==64){ped=d[2]>=64;if(!ped)for(const k in v)if(!held.has(+k))lepas(+k)}return}
+ if(s!=144||!d[2]){held.delete(n);if(!ped)lepas(n);return}
+ const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);held.add(n);const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),x=d[2]/127,o=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();
+ o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);f.frequency.value=800+x*x*15000;a.gain.value=.15+x*.8;o.connect(f);f.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
+$("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext();ac.resume();if(!au&&!outs().length){say("Memuat grand piano…");await muat()}
  aud=au?new Audio(au):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(au?"Memutar suara asli…":"Memutar nada…")};
 $("stop").onclick=stop;
-$("open").onclick=()=>$("f").click();
 $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const d=JSON.parse(await f.text());if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;au=d.au||"";say("Rekaman dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman piano.")}$("f").value=""};
 let sp=[],live=[];
 const warna=(n,a)=>`hsla(${(n-21)*360/88},95%,62%,${a})`;
-function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));const G=g.createLinearGradient(0,top,0,top+h);G.addColorStop(0,warna(n,1));G.addColorStop(1,warna(n+14,.85));g.shadowColor=warna(n,1);g.shadowBlur=14;g.fillStyle=G;g.beginPath();g.roundRect?g.roundRect(p[0]+1,top,p[1]-2,h,4):g.rect(p[0]+1,top,p[1]-2,h);g.fill();g.shadowBlur=0}
+function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));g.fillStyle=warna(n,.3);g.fillRect(p[0]-1,top-2,p[1]+2,h+4);g.fillStyle=warna(n,1);g.fillRect(p[0]+1,top,p[1]-2,h)}
 const black=n=>[1,3,6,8,10].includes(n%12);
-function frame(){const W=c.width=c.clientWidth,H=c.height=c.clientHeight,K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
+function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
  const t=mode?now()-t0:0,px=Y/3000;
- if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(!au)outs().forEach(o=>o.send(d));if(!au&&!outs().length&&s==144&&d[2])beep(d[1],d[2]);if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
+ if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(!au)outs().forEach(o=>o.send(d));if(!au&&!outs().length)nada(d);if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
  for(const o of notes){const p=pos[o.n];if(!p)continue;const e=o.e??t;bar(o.n,p,Y-(e-t)*px,(e-o.s)*px,Y)}
- for(const n of down)if(pos[n]&&sp.length<300)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
+ for(const n of down)if(pos[n]&&sp.length<60&&Math.random()<.3)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
  g.globalCompositeOperation="lighter";sp=sp.filter(q=>(q.a-=.03)>0);for(const q of sp){q.x+=q.vx;q.y+=q.vy;q.vy+=.12;g.fillStyle=warna(q.n,q.a);g.fillRect(q.x,q.y,3,3)}g.globalCompositeOperation="source-over";
  for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?warna(n,1):b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
  requestAnimationFrame(frame)}
