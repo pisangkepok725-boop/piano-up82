@@ -46,7 +46,7 @@ function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!
  const t=mode?now()-t0:0,px=Y/3000;
  live=live.filter(o=>o.e===null||(now()-o.e)*px<Y);
  for(const o of live){const p=pos[o.n];if(!p)continue;const u=now();bar(o.n,p,Y-(u-o.s)*px,((o.e??u)-o.s)*px,Y)}
- for(const n of down)if(pos[n]&&sp.length<30&&Math.random()<.2)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
+ for(const n of down)if(pos[n]&&mode!="rec"&&sp.length<20&&Math.random()<.15)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
  g.globalCompositeOperation="lighter";sp=sp.filter(q=>(q.a-=.03)>0);for(const q of sp){q.x+=q.vx;q.y+=q.vy;q.vy+=.12;g.fillStyle=warna(q.n,q.a);g.fillRect(q.x,q.y,3,3)}g.globalCompositeOperation="source-over";
  for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?warna(n,1):b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
  requestAnimationFrame(frame)}

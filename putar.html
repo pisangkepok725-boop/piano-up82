@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Pemutar Rekaman Piano</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="play">Putar</button><button id="stop">Berhenti</button><label><input id="gp" type="checkbox"> Pakai grand piano</label><label>Pilih rekaman: <input id="f" type="file"></label><a href="rekam.html" style="color:#f3ead9">Ke perekam</a><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="play">Putar</button><button id="stop">Berhenti</button><label><input id="keras" type="checkbox"> Perkeras</label><label><input id="gp" type="checkbox"> Pakai grand piano</label><label>Pilih rekaman: <input id="f" type="file"></label><a href="rekam.html" style="color:#f3ead9">Ke perekam</a><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script src="sampel.js"></script>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
@@ -37,7 +37,7 @@ function nada(d){const s=d[0]&240,n=d[1];if(s==176){if(n==64){ped=d[2]>=64;if(!p
 $("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;if($("gp").checked)au="";
  if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(2,.8/pk)}catch(e){au=""}}
  const pakai=au;au=asli;sumber=pakai;if(!pakai){say("Memuat grand piano…");await muat()}
- aud=sumber?new Audio(sumber):null;if(aud){const q=ac.createGain();q.gain.value=kuat;ac.createMediaElementSource(aud).connect(q);q.connect(studio())}if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
+ aud=sumber?new Audio(sumber):null;if(aud&&$("keras").checked){const q=ac.createGain();q.gain.value=kuat;ac.createMediaElementSource(aud).connect(q);q.connect(studio())}if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar suara asli…":"Memutar dengan grand piano…")};
 $("stop").onclick=stop;
 $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const d=JSON.parse(await f.text());if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;au=d.au||"";say("Rekaman dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman piano.")}$("f").value=""};
