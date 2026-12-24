@@ -14,7 +14,7 @@ $("con").onclick=async()=>{try{m=await navigator.requestMIDIAccess();m.onstatech
 function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play")return;
  const t=now()-t0,on=s==144&&d[2]>0;
  if(on)say("Nada: "+nama(n));if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
- if(mode!="rec")return;ev.push([t,d]);
+ if(mode!="rec"||s==176)return;if(on)d[2]=90;ev.push([t,d]);
  if(s==176)return;if(open[n]){open[n].e=t;delete open[n]}if(on){open[n]={n,s:t,e:null};notes.push(open[n])}}
 function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o.send([176|h,123,0])}});down.clear()}
 function simpan(){try{localStorage.setItem("rek",JSON.stringify({ev,notes,len}))}catch(e){}}
@@ -23,13 +23,13 @@ let ac;
 let sumber="",buf,out,v={},held=new Set,ped=false;
 const N={C:0,"D#":3,"F#":6,A:9};
 let bus,kuat=1;
-function studio(){if(!bus){bus=ac.createGain();bus.gain.value=.6;bus.connect(ac.destination)}return bus}
+function studio(){if(!bus){bus=ac.createGain();bus.gain.value=.8;bus.connect(ac.destination)}return bus}
 async function muat(){if(buf)return;const t={};for(const k in window.S||{}){const x=k.match(/^([A-G]#?)(\d)/);t[12*(+x[2]+1)+N[x[1]]]=await ac.decodeAudioData(Uint8Array.from(atob(S[k]),y=>y.charCodeAt(0)).buffer)}buf=t;out=studio()}
 function lepas(n){const o=v[n];if(!o)return;o.g.gain.setTargetAtTime(0,ac.currentTime,.15);o.s.stop(ac.currentTime+1.5);delete v[n]}
-function nada(d){const s=d[0]&240,n=d[1];if(s==176){if(n==64){ped=d[2]>=64;if(!ped)for(const k in v)if(!held.has(+k))lepas(+k)}return}
- if(s!=144||!d[2]){held.delete(n);if(!ped)lepas(n);return}
- const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);if(n<48)for(const k in v)if(+k<48&&!held.has(+k))lepas(+k);held.add(n);const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),x=d[2]/127,o=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();
- o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);f.frequency.value=800+x*x*15000;a.gain.value=.15+x*.8;o.connect(a);a.connect(out);o.start();if(n<48){a.gain.setTargetAtTime(0,ac.currentTime+.3,1.8);o.stop(ac.currentTime+8)}v[n]={s:o,g:a}}
+function nada(d){const s=d[0]&240,n=d[1];if(s==176)return;if(s!=144||!d[2]){lepas(n);return}
+ const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);const a0=Object.keys(v);if(a0.length>=16)lepas(a0[0]);
+ const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),o=ac.createBufferSource(),a=ac.createGain();
+ o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);a.gain.value=.65;o.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
 $("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;au="";
  if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(2,.8/pk)}catch(e){au=""}}
  const pakai=au;au=asli;sumber=pakai;if(!pakai){say("Memuat grand piano…");await muat()}
