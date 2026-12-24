@@ -1,0 +1,16 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ubah Suara UP82</title><style>
+body{margin:0;padding:14px;background:#17120f;color:#f3ead9;font:16px Georgia,serif}h1{font-size:22px;border-bottom:4px solid #8e2430;padding-bottom:6px}
+button{font:inherit;padding:14px 8px;background:#f3ead9;color:#17120f;border:0;border-radius:4px}button.on{background:#8e2430;color:#fff}
+#g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}label{display:block;margin:14px 0}input[type=range]{width:100%}input[type=number]{width:5em;font:inherit;padding:10px}
+</style></head><body><h1>Ubah suara UP82</h1><p id="st">Sambungkan kabel, lalu ketuk Sambungkan.</p><button id="go">Sambungkan</button><div id="g"></div>
+<p>Nomor suara lain (0–127): <input id="no" type="number" min="0" max="127" value="0"> <button id="kirim">Kirim</button></p>
+<label>Volume<input type="range" data-cc="7" min="0" max="127" value="100"></label><label>Gema<input type="range" data-cc="91" min="0" max="127" value="40"></label>
+<script>
+let m;const $=i=>document.getElementById(i);
+function send(d){const o=m?[...m.outputs.values()]:[];if(!o.length){$("st").textContent="Piano belum terbaca. Cek kabel, lalu ketuk Sambungkan.";return false}o.forEach(p=>p.send(d));return true}
+function pilih(n,b){if(!send([192,n]))return;document.querySelectorAll("#g button").forEach(x=>x.classList.toggle("on",x===b));$("st").textContent="Dikirim suara nomor "+n+". Tekan tuts untuk mendengar."}
+[["Grand piano",0],["Piano terang",1],["Piano elektrik 1",4],["Piano elektrik 2",5],["Harpsichord",6],["Vibraphone",11],["Organ",16],["Organ gereja",19],["Gitar",24],["String",48],["Paduan suara",52],["Synth pad",88]].forEach(([t,n])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>pilih(n,b);$("g").append(b)});
+$("go").onclick=async()=>{try{m=await navigator.requestMIDIAccess();const o=[...m.outputs.values()];$("st").textContent=o.length?"Tersambung: "+o.map(p=>p.name).join(", "):"Piano belum terbaca. Cek kabel."}catch(e){$("st").textContent="MIDI tidak bisa dipakai. Buka di Chrome lewat alamat https dan izinkan akses."}};
+$("kirim").onclick=()=>pilih(Math.max(0,Math.min(127,Math.round(+$("no").value)||0)));
+document.querySelectorAll("[data-cc]").forEach(r=>r.oninput=()=>send([176,+r.dataset.cc,+r.value]));
+</script></body></html>
