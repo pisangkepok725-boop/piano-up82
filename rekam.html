@@ -60,7 +60,7 @@ $("rec").onclick=async()=>{if(!outs().length)return say("Sambungkan piano dulu."
   mr.start();say("Merekam audio USB piano…")}catch(e){mr=null;say("Audio USB tidak terbaca. Merekam permainan saja, tanpa mikrofon.")}
  ev=[];notes=[];open={};mode="rec";t0=now();if($("vo").value)ev.push([0,[192,+$("vo").value]]);$("rec").classList.add("on")};
 const black=n=>[1,3,6,8,10].includes(n%12);
-function frame(){if(mode=="rec"&&mr){requestAnimationFrame(frame);return}const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
+function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
  const t=mode?now()-t0:0,px=Y/3000;
  if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(!sumber){if(outs().length&&$("gp").checked)outs().forEach(o=>o.send(d));else nada(d)}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
