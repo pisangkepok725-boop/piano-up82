@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Perekam Piano 88 Tuts</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><span id="st">Sambungkan piano dulu.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><button id="open">Buka</button><input id="f" type="file" accept=".txt" hidden><span id="st">Sambungkan piano dulu.</span></div><canvas id="c"></canvas>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -19,13 +19,24 @@ function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o
 function stop(){if(mode=="rec"){len=now()-t0;Object.values(open).forEach(x=>x.e=len);open={};try{localStorage.setItem("rek",JSON.stringify({ev,notes,len}))}catch(e){}say("Rekaman tersimpan: "+Math.round(len/1000)+" detik.")}
  if(mode=="play"){quiet();say("Berhenti.")}mode="";$("rec").classList.remove("on");$("play").classList.remove("on")}
 $("rec").onclick=()=>{if(!outs().length)return say("Sambungkan piano dulu.");stop();ev=[];notes=[];open={};mode="rec";t0=now();$("rec").classList.add("on");say("Merekam… mainkan pianonya.")};
-$("play").onclick=()=>{stop();if(!ev.length)return say("Belum ada rekaman.");if(!outs().length)return say("Sambungkan piano dulu.");mode="play";i=0;t0=now()+2000;$("play").classList.add("on");say("Memutar…")};
+$("play").onclick=()=>{stop();if(!ev.length)return say("Belum ada rekaman.");if(!outs().length){ac=ac||new AudioContext();ac.resume()}mode="play";i=0;t0=now()+2000;$("play").classList.add("on");say("Memutar…")};
 $("stop").onclick=stop;
+let ac;
+function beep(n,v){const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime;o.type="triangle";o.frequency.value=440*Math.pow(2,(n-69)/12);a.gain.setValueAtTime(v/600,t);a.gain.exponentialRampToValueAtTime(.001,t+1.2);o.connect(a);a.connect(ac.destination);o.start(t);o.stop(t+1.2)}
+const file=()=>new File([JSON.stringify({ev,notes,len})],"rekaman-piano.txt",{type:"text/plain"});
+function down_(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+const ada=()=>{stop();if(ev.length)return true;say("Belum ada rekaman.");return false};
+$("save").onclick=()=>{if(ada()){down_(file());say("Disimpan di folder Download.")}};
+$("share").onclick=async()=>{if(!ada())return;const f=file();if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:"Rekaman pianoku. Buka di "+location.href})}catch(e){}}else{down_(f);say("File diunduh. Kirim lewat WhatsApp.")}};
+$("mid").onclick=()=>{if(!ada())return;const t=[];let last=0;for(const[ms,d]of ev){const k=Math.max(last,Math.round(ms*.96));let v=k-last;last=k;const q=[v&127];while(v>>=7)q.unshift(v&127|128);t.push(...q,...d)}t.push(0,255,47,0);const L=t.length;
+ down_(new File([new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,L>>>24,L>>16&255,L>>8&255,L&255,...t])],"rekaman-piano.mid",{type:"audio/midi"}))};
+$("open").onclick=()=>$("f").click();
+$("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const d=JSON.parse(await f.text());if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;say("Rekaman dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman piano.")}$("f").value=""};
 const black=n=>[1,3,6,8,10].includes(n%12);
 function frame(){const W=c.width=c.clientWidth,H=c.height=c.clientHeight,K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
  const t=mode?now()-t0:0,px=Y/3000;
- if(mode=="play"){while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;outs().forEach(o=>o.send(d));if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
+ if(mode=="play"){while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;outs().forEach(o=>o.send(d));if(!outs().length&&s==144&&d[2])beep(d[1],d[2]);if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
  for(const o of notes){const p=pos[o.n];if(!p)continue;const e=o.e??t;let top,h=(e-o.s)*px;
   if(mode=="rec")top=Y-(t-o.s)*px;else top=Y-(e-t)*px;
   if(top<Y&&top+h>0){g.fillStyle=black(o.n)?"#e0a84a":"#c0394a";g.fillRect(p[0]+1,top,p[1]-2,Math.max(3,Math.min(h,Y-top)))}}
