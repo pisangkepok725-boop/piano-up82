@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Perekam Piano 88 Tuts</title><style>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Perekam Piano 88 Tuts</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
 </style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="stop">Berhenti</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><a href="putar.html" style="color:#f3ead9">Buka pemutar</a><span id="st">Sambungkan piano dulu.</span></div><canvas id="c"></canvas>
@@ -51,4 +51,5 @@ function frame(){const W=c.width=c.clientWidth,H=c.height=c.clientHeight,K=Math.
  for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?warna(n,1):b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
  requestAnimationFrame(frame)}
 frame();
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>
