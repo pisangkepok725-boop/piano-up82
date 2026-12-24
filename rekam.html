@@ -11,7 +11,7 @@ const now=()=>performance.now();
 const outs=()=>m?[...m.outputs.values()].filter(o=>!/GS Wavetable/i.test(o.name)):[];
 function hook(){m.inputs.forEach(p=>p.onmidimessage=inp);const n=outs().map(o=>o.name);say(n.length?"Tersambung: "+n.join(", "):"Piano belum terbaca. Cek kabel.")}
 $("con").onclick=async()=>{try{m=await navigator.requestMIDIAccess();m.onstatechange=hook;hook()}catch(e){say("Pakai Chrome atau Edge lewat alamat https, lalu izinkan MIDI.")}};
-function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play")return;
+function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play"&&!latih)return;
  const t=now()-t0,on=s==144&&d[2]>0;
  if(on)say("Nada: "+nama(n));if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
  if(mode!="rec")return;ev.push([t,d]);if(s==176)return;
@@ -33,12 +33,13 @@ function nada(d){const s=d[0]&240,n=d[1],x=d[2];
  const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);const a0=Object.keys(v);if(a0.length>=32)lepas(a0[0]);held.add(n);
  const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),o=ac.createBufferSource(),a=ac.createGain(),l=x/127;
  o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);a.gain.value=(.06+l*l*.7)*(ped[67]?.6:1);o.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
-$("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;
+$("play").onclick=async e=>{latih=!!(e&&e.latih);stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;
  if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(2,.8/pk)}catch(e){au=""}}
  const pakai=au;au=asli;sumber=pakai;if(!pakai){say("Memuat grand piano…");await muat()}
- aud=sumber?new Audio(sumber):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
+ aud=sumber&&!latih?new Audio(sumber):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar suara asli…":"Memutar dengan grand piano…")};
 $("stop").onclick=stop;
+let latih=false;
 $("vo").onchange=()=>{if(!$("vo").value)return;const d=[192,+$("vo").value];outs().forEach(o=>o.send(d));if(mode=="rec")ev.push([now()-t0,d])};
 $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const d=JSON.parse(await f.text());if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;au=d.au||"";say("Rekaman dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman piano.")}$("f").value=""};
 let sp=[],live=[];
@@ -63,7 +64,7 @@ const black=n=>[1,3,6,8,10].includes(n%12);
 function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
  const t=mode?now()-t0:0,px=Y/3000;
- if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(!sumber){if(outs().length&&$("gp").checked)outs().forEach(o=>o.send(d));else nada(d)}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
+ if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(latih){}else if(!sumber){if(outs().length&&$("gp").checked)outs().forEach(o=>o.send(d));else nada(d)}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
  if(mode=="play")for(const o of notes){const q=pos[o.n];if(!q)continue;const e=o.e??t;bar(o.n,q,Y-(e-t)*px,(e-o.s)*px,Y)}
  else{live=live.filter(o=>o.e===null||(now()-o.e)*px<Y);for(const o of live){const q=pos[o.n];if(!q)continue;const u=now();bar(o.n,q,Y-(u-o.s)*px,((o.e??u)-o.s)*px,Y)}}
  for(const n of down)if(pos[n]&&0)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
