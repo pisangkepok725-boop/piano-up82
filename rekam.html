@@ -12,21 +12,14 @@ function hook(){m.inputs.forEach(p=>p.onmidimessage=inp);const n=outs().map(o=>o
 $("con").onclick=async()=>{try{m=await navigator.requestMIDIAccess();m.onstatechange=hook;hook()}catch(e){say("Pakai Chrome atau Edge lewat alamat https, lalu izinkan MIDI.")}};
 function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play")return;
  const t=now()-t0,on=s==144&&d[2]>0;
- if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
+ if(on)say("Nada: "+nama(n));if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
  if(mode!="rec")return;ev.push([t,d]);
  if(s==176)return;if(open[n]){open[n].e=t;delete open[n]}if(on){open[n]={n,s:t,e:null};notes.push(open[n])}}
 function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o.send([176|h,123,0])}});down.clear()}
 function simpan(){try{localStorage.setItem("rek",JSON.stringify({ev,notes,len,au}))}catch(e){}}
 function stop(){if(mode=="rec"){len=now()-t0;Object.values(open).forEach(x=>x.e=len);open={};simpan();if(mr&&mr.state=="recording")mr.stop();say("Rekaman tersimpan: "+Math.round(len/1000)+" detik.")}
  if(mode=="play"){quiet();say("Berhenti.")}mode="";$("rec").classList.remove("on")}
-$("rec").onclick=async()=>{if(!outs().length)return say("Sambungkan piano dulu.");if(mode=="rec")return;stop();au="";mr=null;
- try{const o={echoCancellation:false,noiseSuppression:false,autoGainControl:false};let st=await navigator.mediaDevices.getUserMedia({audio:o});
-  const u=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind=="audioinput"&&/usb/i.test(d.label));
-  st.getTracks().forEach(x=>x.stop());if(!u)throw 0;{st=await navigator.mediaDevices.getUserMedia({audio:{...o,deviceId:{exact:u.deviceId}}})}
-  const bag=[];mr=new MediaRecorder(st,{audioBitsPerSecond:192000});mr.ondataavailable=e=>bag.push(e.data);
-  mr.onstop=()=>{st.getTracks().forEach(x=>x.stop());const f=new FileReader();f.onload=()=>{au=f.result;simpan();say("Rekaman siap, suara ikut tersimpan.")};f.readAsDataURL(new Blob(bag,{type:mr.mimeType}))};
-  mr.start();say("Merekam suara dari USB piano…")}catch(e){mr=null;say("Audio USB piano tidak terbaca. Merekam nada saja, tanpa mikrofon.")}
- ev=[];notes=[];open={};mode="rec";t0=now();$("rec").classList.add("on")};
+$("rec").onclick=()=>{if(!outs().length)return say("Sambungkan piano dulu.");if(mode=="rec")return;stop();au="";mr=null;ev=[];notes=[];open={};mode="rec";t0=now();$("rec").classList.add("on");say("Merekam nada…")};
 $("stop").onclick=stop;
 let ac;
 function beep(n,v){const o=ac.createOscillator(),a=ac.createGain(),t=ac.currentTime;o.type="triangle";o.frequency.value=440*Math.pow(2,(n-69)/12);a.gain.setValueAtTime(v/600,t);a.gain.exponentialRampToValueAtTime(.001,t+1.2);o.connect(a);a.connect(ac.destination);o.start(t);o.stop(t+1.2)}
@@ -38,8 +31,9 @@ $("share").onclick=async()=>{if(!ada())return;const f=file();if(navigator.canSha
 $("mid").onclick=()=>{if(!ada())return;const t=[];let last=0;for(const[ms,d]of ev){const k=Math.max(last,Math.round(ms*.96));let v=k-last;last=k;const q=[v&127];while(v>>=7)q.unshift(v&127|128);t.push(...q,...d)}t.push(0,255,47,0);const L=t.length;
  down_(new File([new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,L>>>24,L>>16&255,L>>8&255,L&255,...t])],"rekaman-piano.mid",{type:"audio/midi"}))};
 let sp=[],live=[];
+const nama=n=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][n%12]+(Math.floor(n/12)-1);
 const warna=(n,a)=>`hsla(${(n-21)*360/88},95%,62%,${a})`;
-function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));g.fillStyle=warna(n,.3);g.fillRect(p[0]-1,top-2,p[1]+2,h+4);g.fillStyle=warna(n,1);g.fillRect(p[0]+1,top,p[1]-2,h)}
+function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));g.fillStyle=warna(n,.3);g.fillRect(p[0]-1,top-2,p[1]+2,h+4);g.fillStyle=warna(n,1);g.fillRect(p[0]+1,top,p[1]-2,h);if(h>=14){g.fillStyle="#fff";g.font="11px sans-serif";g.textAlign="center";g.fillText(nama(n),p[0]+p[1]/2,top+h-3)}}
 const black=n=>[1,3,6,8,10].includes(n%12);
 function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
