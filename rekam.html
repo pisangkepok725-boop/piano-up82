@@ -12,7 +12,7 @@ function hook(){m.inputs.forEach(p=>p.onmidimessage=inp);const n=outs().map(o=>o
 $("con").onclick=async()=>{try{m=await navigator.requestMIDIAccess();m.onstatechange=hook;hook()}catch(e){say("Pakai Chrome atau Edge lewat alamat https, lalu izinkan MIDI.")}};
 function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play")return;
  const t=now()-t0,on=s==144&&d[2]>0;
- if(s!=176){on?down.add(n):down.delete(n)}
+ if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
  if(mode!="rec")return;ev.push([t,d]);
  if(s==176)return;if(open[n]){open[n].e=t;delete open[n]}if(on){open[n]={n,s:t,e:null};notes.push(open[n])}}
 function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o.send([176|h,123,0])}});down.clear()}
@@ -37,15 +37,18 @@ $("save").onclick=()=>{if(ada()){down_(file());say("Disimpan di folder Download.
 $("share").onclick=async()=>{if(!ada())return;const f=file();if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:"Rekaman pianoku. Buka di "+new URL("putar.html",location.href)})}catch(e){}}else{down_(f);say("File diunduh. Kirim lewat WhatsApp.")}};
 $("mid").onclick=()=>{if(!ada())return;const t=[];let last=0;for(const[ms,d]of ev){const k=Math.max(last,Math.round(ms*.96));let v=k-last;last=k;const q=[v&127];while(v>>=7)q.unshift(v&127|128);t.push(...q,...d)}t.push(0,255,47,0);const L=t.length;
  down_(new File([new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,L>>>24,L>>16&255,L>>8&255,L&255,...t])],"rekaman-piano.mid",{type:"audio/midi"}))};
+let sp=[],live=[];
+const warna=(n,a)=>`hsla(${(n-21)*360/88},95%,62%,${a})`;
+function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));const G=g.createLinearGradient(0,top,0,top+h);G.addColorStop(0,warna(n,1));G.addColorStop(1,warna(n+14,.85));g.shadowColor=warna(n,1);g.shadowBlur=14;g.fillStyle=G;g.beginPath();g.roundRect?g.roundRect(p[0]+1,top,p[1]-2,h,4):g.rect(p[0]+1,top,p[1]-2,h);g.fill();g.shadowBlur=0}
 const black=n=>[1,3,6,8,10].includes(n%12);
 function frame(){const W=c.width=c.clientWidth,H=c.height=c.clientHeight,K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
  const t=mode?now()-t0:0,px=Y/3000;
- if(mode=="play"){while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;outs().forEach(o=>o.send(d));if(!outs().length&&s==144&&d[2])beep(d[1],d[2]);if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
- for(const o of notes){const p=pos[o.n];if(!p)continue;const e=o.e??t;let top,h=(e-o.s)*px;
-  if(mode=="rec")top=Y-(t-o.s)*px;else top=Y-(e-t)*px;
-  if(top<Y&&top+h>0){g.fillStyle=black(o.n)?"#e0a84a":"#c0394a";g.fillRect(p[0]+1,top,p[1]-2,Math.max(3,Math.min(h,Y-top)))}}
- for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?"#e0a84a":b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
+ live=live.filter(o=>o.e===null||(now()-o.e)*px<Y);
+ for(const o of live){const p=pos[o.n];if(!p)continue;const u=now();bar(o.n,p,Y-(u-o.s)*px,((o.e??u)-o.s)*px,Y)}
+ for(const n of down)if(pos[n]&&sp.length<300)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
+ g.globalCompositeOperation="lighter";sp=sp.filter(q=>(q.a-=.03)>0);for(const q of sp){q.x+=q.vx;q.y+=q.vy;q.vy+=.12;g.fillStyle=warna(q.n,q.a);g.fillRect(q.x,q.y,3,3)}g.globalCompositeOperation="source-over";
+ for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?warna(n,1):b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
  requestAnimationFrame(frame)}
 frame();
 </script></body></html>
