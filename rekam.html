@@ -22,10 +22,10 @@ function stop(){if(mode=="rec"){len=now()-t0;Object.values(open).forEach(x=>x.e=
 $("rec").onclick=async()=>{if(!outs().length)return say("Sambungkan piano dulu.");if(mode=="rec")return;stop();au="";mr=null;
  try{const o={echoCancellation:false,noiseSuppression:false,autoGainControl:false};let st=await navigator.mediaDevices.getUserMedia({audio:o});
   const u=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind=="audioinput"&&/usb/i.test(d.label));
-  if(u){st.getTracks().forEach(x=>x.stop());st=await navigator.mediaDevices.getUserMedia({audio:{...o,deviceId:{exact:u.deviceId}}})}
+  st.getTracks().forEach(x=>x.stop());if(!u)throw 0;{st=await navigator.mediaDevices.getUserMedia({audio:{...o,deviceId:{exact:u.deviceId}}})}
   const bag=[];mr=new MediaRecorder(st,{audioBitsPerSecond:192000});mr.ondataavailable=e=>bag.push(e.data);
   mr.onstop=()=>{st.getTracks().forEach(x=>x.stop());const f=new FileReader();f.onload=()=>{au=f.result;simpan();say("Rekaman siap, suara ikut tersimpan.")};f.readAsDataURL(new Blob(bag,{type:mr.mimeType}))};
-  mr.start();say(u?"Merekam suara dari USB piano…":"Merekam lewat mikrofon…")}catch(e){say("Merekam nada saja, mikrofon tidak diizinkan.")}
+  mr.start();say("Merekam suara dari USB piano…")}catch(e){mr=null;say("Audio USB piano tidak terbaca. Merekam nada saja, tanpa mikrofon.")}
  ev=[];notes=[];open={};mode="rec";t0=now();$("rec").classList.add("on")};
 $("stop").onclick=stop;
 let ac;

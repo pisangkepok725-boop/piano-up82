@@ -23,7 +23,7 @@ let sumber="",buf,out,v={},held=new Set,ped=false;
 const N={C:0,"D#":3,"F#":6,A:9};
 let bus,kuat=1;
 function studio(){if(bus)return bus;bus=ac.createGain();const hp=ac.createBiquadFilter();hp.type="highpass";hp.frequency.value=35;
- const k=ac.createDynamicsCompressor();k.threshold.value=-14;k.ratio.value=6;k.attack.value=.005;const vol=ac.createGain();vol.gain.value=1.4;
+ const k=ac.createDynamicsCompressor();k.threshold.value=-14;k.ratio.value=3;k.attack.value=.005;const vol=ac.createGain();vol.gain.value=1;
  const lim=ac.createDynamicsCompressor();lim.threshold.value=-2;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;
  bus.connect(hp);hp.connect(k);k.connect(vol);vol.connect(lim);lim.connect(ac.destination);
  const n=Math.floor(ac.sampleRate*1.2),ir=ac.createBuffer(2,n,ac.sampleRate);for(let h=0;h<2;h++){const d=ir.getChannelData(h);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)}
@@ -35,7 +35,7 @@ function nada(d){const s=d[0]&240,n=d[1];if(s==176){if(n==64){ped=d[2]>=64;if(!p
  const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);held.add(n);const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),x=d[2]/127,o=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();
  o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);f.frequency.value=800+x*x*15000;a.gain.value=.15+x*.8;o.connect(f);f.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
 $("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;if($("gp").checked)au="";
- if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(6,.9/pk)}catch(e){au=""}}
+ if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(2,.8/pk)}catch(e){au=""}}
  const pakai=au;au=asli;sumber=pakai;if(!pakai){say("Memuat grand piano…");await muat()}
  aud=sumber?new Audio(sumber):null;if(aud){const q=ac.createGain();q.gain.value=kuat;ac.createMediaElementSource(aud).connect(q);q.connect(studio())}if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar suara asli…":"Memutar dengan grand piano…")};
