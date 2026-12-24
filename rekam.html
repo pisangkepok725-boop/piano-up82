@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Piano PISANG</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label><input id="gp" type="checkbox"> Bunyikan di piano digital</label><label>Pilih rekaman: <input id="f" type="file"></label><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label><input id="gp" type="checkbox"> Bunyikan di piano digital</label><label>Pilih rekaman: <input id="f" type="file"></label><select id="vo"><option value="">Suara piano: tetap</option><option value="0">Grand piano</option><option value="4">Piano elektrik</option><option value="6">Harpsichord</option><option value="19">Organ</option><option value="48">String</option></select><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script src="sampel.js"></script>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
@@ -14,11 +14,11 @@ $("con").onclick=async()=>{try{m=await navigator.requestMIDIAccess();m.onstatech
 function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play")return;
  const t=now()-t0,on=s==144&&d[2]>0;
  if(on)say("Nada: "+nama(n));if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
- if(mode!="rec"||s==176)return;if(on)d[2]=90;ev.push([t,d]);
+ if(mode!="rec")return;ev.push([t,d]);if(s==176)return;
  if(s==176)return;if(open[n]){open[n].e=t;delete open[n]}if(on){open[n]={n,s:t,e:null};notes.push(open[n])}}
 function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o.send([176|h,123,0])}});down.clear()}
-function simpan(){try{localStorage.setItem("rek",JSON.stringify({ev,notes,len}))}catch(e){}}
-function stop(){if(mode=="rec"){len=now()-t0;Object.values(open).forEach(x=>x.e=len);open={};simpan();say("Tersimpan: "+Math.round(len/1000)+" detik.")}$("rec").classList.remove("on");for(const k in v)lepas(+k);held.clear();ped=false;if(aud)aud.pause();if(mode=="play"){quiet();say("Berhenti.")}mode="";$("play").classList.remove("on")}
+function simpan(){try{localStorage.setItem("rek",JSON.stringify({ev,notes,len,au}))}catch(e){}}
+function stop(){if(mode=="rec"){len=now()-t0;Object.values(open).forEach(x=>x.e=len);open={};simpan();if(mr&&mr.state=="recording")mr.stop();say("Tersimpan: "+Math.round(len/1000)+" detik.")}$("rec").classList.remove("on");for(const k in v)lepas(+k);held.clear();ped={};sost.clear();if(aud)aud.pause();if(mode=="play"){quiet();say("Berhenti.")}mode="";$("play").classList.remove("on")}
 let ac;
 let sumber="",buf,out,v={},held=new Set,ped=false;
 const N={C:0,"D#":3,"F#":6,A:9};
@@ -26,16 +26,20 @@ let bus,kuat=1;
 function studio(){if(!bus){bus=ac.createGain();bus.gain.value=.8;bus.connect(ac.destination)}return bus}
 async function muat(){if(buf)return;const t={};for(const k in window.S||{}){const x=k.match(/^([A-G]#?)(\d)/);t[12*(+x[2]+1)+N[x[1]]]=await ac.decodeAudioData(Uint8Array.from(atob(S[k]),y=>y.charCodeAt(0)).buffer)}buf=t;out=studio()}
 function lepas(n){const o=v[n];if(!o)return;o.g.gain.setTargetAtTime(0,ac.currentTime,.15);o.s.stop(ac.currentTime+1.5);delete v[n]}
-function nada(d){const s=d[0]&240,n=d[1];if(s==176)return;if(s!=144||!d[2]){lepas(n);return}
- const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);const a0=Object.keys(v);if(a0.length>=16)lepas(a0[0]);
- const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),o=ac.createBufferSource(),a=ac.createGain();
- o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);a.gain.value=.65;o.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
-$("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;au="";
+ped={};let sost=new Set;
+function nada(d){const s=d[0]&240,n=d[1],x=d[2];
+ if(s==176){const on=x>=64;if(n!=64&&n!=66&&n!=67)return;ped[n]=on;if(n==66){sost=on?new Set(held):new Set}if(!on&&n!=67)for(const k in v)if(!held.has(+k)&&!ped[64]&&!sost.has(+k))lepas(+k);return}
+ if(s!=144&&s!=128)return;if(s==128||!x){held.delete(n);if(!ped[64]&&!sost.has(n))lepas(n);return}
+ const ks=Object.keys(buf||{});if(!ks.length)return;lepas(n);const a0=Object.keys(v);if(a0.length>=32)lepas(a0[0]);held.add(n);
+ const r=ks.reduce((p,q)=>Math.abs(q-n)<Math.abs(p-n)?q:p),o=ac.createBufferSource(),a=ac.createGain(),l=x/127;
+ o.buffer=buf[r];o.playbackRate.value=Math.pow(2,(n-r)/12);a.gain.value=(.06+l*l*.7)*(ped[67]?.6:1);o.connect(a);a.connect(out);o.start();v[n]={s:o,g:a}}
+$("play").onclick=async()=>{stop();if(!ev.length)return say("Buka file rekaman dulu.");ac=ac||new AudioContext({latencyHint:"playback"});ac.resume();const asli=au;
  if(au){try{const d=await ac.decodeAudioData(await(await fetch(au)).arrayBuffer());let pk=0;for(const x of d.getChannelData(0))if(Math.abs(x)>pk)pk=Math.abs(x);if(pk<.02)au="";else kuat=Math.min(2,.8/pk)}catch(e){au=""}}
  const pakai=au;au=asli;sumber=pakai;if(!pakai){say("Memuat grand piano…");await muat()}
- aud=sumber?new Audio(sumber):null;if(aud){const q=ac.createGain();q.gain.value=kuat;ac.createMediaElementSource(aud).connect(q);q.connect(studio())}if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
+ aud=sumber?new Audio(sumber):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar suara asli…":"Memutar dengan grand piano…")};
 $("stop").onclick=stop;
+$("vo").onchange=()=>{if(!$("vo").value)return;const d=[192,+$("vo").value];outs().forEach(o=>o.send(d));if(mode=="rec")ev.push([now()-t0,d])};
 $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const d=JSON.parse(await f.text());if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;au=d.au||"";say("Rekaman dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman piano.")}$("f").value=""};
 let sp=[],live=[];
 const nama=n=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][n%12]+(Math.floor(n/12)-1);
@@ -48,9 +52,15 @@ $("save").onclick=()=>{if(ada()){down_(file());say("Disimpan di folder Download.
 $("share").onclick=async()=>{if(!ada())return;const f=file();if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text:"Rekaman pianoku. Buka di "+location.href})}catch(e){}}else{down_(f);say("File diunduh. Kirim lewat WhatsApp.")}};
 $("mid").onclick=()=>{if(!ada())return;const t=[];let last=0;for(const[ms,d]of ev){const k=Math.max(last,Math.round(ms*.96));let v=k-last;last=k;const q=[v&127];while(v>>=7)q.unshift(v&127|128);t.push(...q,...d)}t.push(0,255,47,0);const L=t.length;
  down_(new File([new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,L>>>24,L>>16&255,L>>8&255,L&255,...t])],"rekaman-piano.mid",{type:"audio/midi"}))};
-$("rec").onclick=()=>{if(!outs().length)return say("Sambungkan piano dulu.");if(mode=="rec")return;stop();au="";mr=null;ev=[];notes=[];open={};mode="rec";t0=now();$("rec").classList.add("on");say("Merekam nada…")};
+$("rec").onclick=async()=>{if(!outs().length)return say("Sambungkan piano dulu.");if(mode=="rec")return;stop();au="";mr=null;
+ try{const o={echoCancellation:false,noiseSuppression:false,autoGainControl:false};(await navigator.mediaDevices.getUserMedia({audio:o})).getTracks().forEach(x=>x.stop());
+  const u=(await navigator.mediaDevices.enumerateDevices()).find(d=>d.kind=="audioinput"&&/usb/i.test(d.label));if(!u)throw 0;
+  const st=await navigator.mediaDevices.getUserMedia({audio:{...o,deviceId:{exact:u.deviceId}}}),bag=[];mr=new MediaRecorder(st,{audioBitsPerSecond:192000});mr.ondataavailable=e=>bag.push(e.data);
+  mr.onstop=()=>{st.getTracks().forEach(x=>x.stop());const f=new FileReader();f.onload=()=>{au=f.result;simpan();say("Rekaman siap, dengan audio piano.")};f.readAsDataURL(new Blob(bag,{type:mr.mimeType}))};
+  mr.start();say("Merekam audio USB piano…")}catch(e){mr=null;say("Audio USB tidak terbaca. Merekam permainan saja, tanpa mikrofon.")}
+ ev=[];notes=[];open={};mode="rec";t0=now();if($("vo").value)ev.push([0,[192,+$("vo").value]]);$("rec").classList.add("on")};
 const black=n=>[1,3,6,8,10].includes(n%12);
-function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
+function frame(){if(mode=="rec"&&mr){requestAnimationFrame(frame);return}const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
  const t=mode?now()-t0:0,px=Y/3000;
  if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(!sumber){if(outs().length&&$("gp").checked)outs().forEach(o=>o.send(d));else nada(d)}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
