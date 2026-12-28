@@ -13,7 +13,7 @@ function hook(){m.inputs.forEach(p=>p.onmidimessage=inp);const n=outs().map(o=>o
 $("con").onclick=async()=>{try{m=await navigator.requestMIDIAccess();m.onstatechange=hook;hook()}catch(e){say("Pakai Chrome atau Edge lewat alamat https, lalu izinkan MIDI.")}};
 function inp(e){const d=[...e.data],s=d[0]&240,n=d[1];if(s!=144&&s!=128&&s!=176)return;if(mode=="play"&&!latih)return;
  const t=now()-t0,on=s==144&&d[2]>0;
- if(on)say("Nada: "+nama(n));if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
+ if(on&&!mode)say("Nada: "+nama(n));if(s!=176){on?down.add(n):down.delete(n);live.forEach(o=>{if(o.n==n&&o.e===null)o.e=now()});if(on)live.push({n,s:now(),e:null})}
  if(mode!="rec")return;ev.push([t,d]);if(s==176)return;
  if(s==176)return;if(open[n]){open[n].e=t;delete open[n]}if(on){open[n]={n,s:t,e:null};notes.push(open[n])}}
 function quiet(){outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,64,0]);o.send([176|h,123,0])}});down.clear()}
@@ -38,7 +38,7 @@ $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const 
 let sp=[],live=[];
 const nama=n=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][n%12]+(Math.floor(n/12)-1);
 const warna=(n,a)=>[1,3,6,8,10].includes(n%12)?`rgba(30,110,200,${a})`:`rgba(70,160,240,${a})`;
-function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));g.fillStyle=warna(n,.3);g.fillRect(p[0]-1,top-2,p[1]+2,h+4);g.fillStyle=warna(n,1);g.fillRect(p[0]+1,top,p[1]-2,h);if(h>=14){g.fillStyle="#fff";g.font="11px sans-serif";g.textAlign="center";g.fillText(nama(n),p[0]+p[1]/2,top+h-3)}}
+function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));g.fillStyle=warna(n,1);g.fillRect(p[0]+1,top,p[1]-2,h);if(h>=14){g.fillStyle="#fff";g.font="11px sans-serif";g.textAlign="center";g.fillText(nama(n),p[0]+p[1]/2,top+h-3)}}
 const file=()=>new File([JSON.stringify({ev,notes,len,au})],"rekaman-piano.txt",{type:"text/plain"});
 function down_(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
 const ada=()=>{stop();if(ev.length)return true;say("Belum ada rekaman.");return false};
@@ -54,16 +54,21 @@ $("rec").onclick=async()=>{if(!outs().length)return say("Sambungkan piano dulu."
   mr.start();say("Merekam audio USB piano…")}catch(e){mr=null;say("Audio USB tidak terbaca. Merekam permainan saja, tanpa mikrofon.")}
  ev=[];notes=[];open={};mode="rec";t0=now();$("rec").classList.add("on")};
 const black=n=>[1,3,6,8,10].includes(n%12);
-function frame(){const W=c.clientWidth,H=c.clientHeight;if(c.width!=W||c.height!=H){c.width=W;c.height=H}g.clearRect(0,0,W,H);const K=Math.min(90,H*.25),Y=H-K,w=W/52,pos=[];
+let W=0,H=0,K=0,Y=0,pos=[],kb=document.createElement("canvas"),kotor=true;
+function ukur(){const w0=c.clientWidth,h0=c.clientHeight;if(!w0||!h0)return;W=c.width=w0;H=c.height=h0;K=Math.min(90,H*.25)|0;Y=H-K;const w=W/52;
  for(let n=21,x=0;n<=108;n++)pos[n]=black(n)?[x*w-w*.3,w*.6]:[x++*w,w];
+ kb.width=W;kb.height=K;const q=kb.getContext("2d");for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){q.fillStyle=b?"#000":"#f3ead9";q.fillRect(pos[n][0],0,pos[n][1]-1,b?K*.6:K)}kotor=true}
+if(window.ResizeObserver)new ResizeObserver(ukur).observe(c);addEventListener("resize",ukur);
+function frame(){requestAnimationFrame(frame);if(!W){ukur();return}
  const t=mode?now()-t0:0,px=Y/3000;
  if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(latih){}else if(!sumber){if(outs().length)outs().forEach(o=>o.send(d));else nada(d)}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
- if(mode=="play")for(const o of notes){const q=pos[o.n];if(!q)continue;const e=o.e??t;bar(o.n,q,Y-(e-t)*px,(e-o.s)*px,Y)}
- else{live=live.filter(o=>o.e===null||(now()-o.e)*px<Y);for(const o of live){const q=pos[o.n];if(!q)continue;const u=now();bar(o.n,q,Y-(u-o.s)*px,((o.e??u)-o.s)*px,Y)}}
- for(const n of down)if(pos[n]&&0)sp.push({x:pos[n][0]+pos[n][1]/2,y:Y,vx:(Math.random()-.5)*3,vy:-Math.random()*4-1,a:1,n});
- g.globalCompositeOperation="lighter";sp=sp.filter(q=>(q.a-=.03)>0);for(const q of sp){q.x+=q.vx;q.y+=q.vy;q.vy+=.12;g.fillStyle=warna(q.n,q.a);g.fillRect(q.x,q.y,3,3)}g.globalCompositeOperation="source-over";
- for(const b of [false,true])for(let n=21;n<=108;n++)if(black(n)==b){g.fillStyle=down.has(n)?warna(n,1):b?"#000":"#f3ead9";g.fillRect(pos[n][0],Y,pos[n][1]-1,b?K*.6:K)}
- requestAnimationFrame(frame)}
+ if(!mode&&!live.length&&!down.size&&!kotor)return;kotor=!!(mode||live.length||down.size);
+ g.clearRect(0,0,W,H);
+ if(mode=="play"){for(const o of notes){const e=o.e??t;if(o.s>t+3000||e<t)continue;const q=pos[o.n];if(q)bar(o.n,q,Y-(e-t)*px,(e-o.s)*px,Y)}}
+ else{const u=now();if(live.length&&live[0].e!==null&&(u-live[0].e)*px>=Y)live=live.filter(o=>o.e===null||(u-o.e)*px<Y);for(const o of live){const q=pos[o.n];if(q)bar(o.n,q,Y-(u-o.s)*px,((o.e??u)-o.s)*px,Y)}}
+ g.drawImage(kb,0,Y);
+ if(down.size){for(const n of down)if(pos[n]&&!black(n)){g.fillStyle=warna(n,1);g.fillRect(pos[n][0],Y,pos[n][1]-1,K)}
+  for(let n=22;n<=108;n++)if(black(n)){g.fillStyle=down.has(n)?warna(n,1):"#000";g.fillRect(pos[n][0],Y,pos[n][1]-1,K*.6)}}}
 frame();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 </script></body></html>
