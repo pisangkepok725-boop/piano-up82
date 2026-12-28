@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Piano PISANG</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><b>Versi 32</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih file (.txt / .mid): <input id="f" type="file"></label><label>Keras <input id="kr" type="range" min="0" max="100" value="0"></label><label>Dengar lewat <select id="ke"><option value="piano">Piano</option><option value="hp">Speaker HP (pelan)</option><option value="tws">TWS (keras, berisi)</option><option value="spk">Speaker Bluetooth (keras)</option></select></label><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><b>Versi 33</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih file (.txt / .mid): <input id="f" type="file"></label><label>Keras <input id="kr" type="range" min="0" max="100" value="0"></label><label>Dengar lewat <select id="ke"><option value="piano">Piano</option><option value="hp">Speaker HP (pelan)</option><option value="tws">TWS (keras, berisi)</option><option value="spk">Speaker Bluetooth (keras)</option></select></label><label>Suara <select id="vo"><option value="">Jangan ubah</option><option value="0">Grand piano</option><option value="4">Piano elektrik</option><option value="6">Harpsichord</option><option value="19">Organ</option><option value="48">String</option></select></label><button id="man">Tuts manual: ON</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let au="",mr,aud,mulai=false,m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -34,8 +34,14 @@ $("play").onclick=async e=>{latih=!!(e&&e.latih);stop();if(!ev.length)return say
  if(!sumber)outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,7,127]);o.send([176|h,11,127])}});
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar audio rekaman piano…":"Memutar lewat suara piano…")};
 $("stop").onclick=()=>{stop();setTimeout(()=>{if(!mode)quiet()},200)};
+function suara(){if($("vo").value==="")return;const v=+$("vo").value;outs().forEach(o=>{for(let h=0;h<16;h++)o.send([192|h,v])})}
+let mati=false;
+function manual(x){mati=x;outs().forEach(o=>{for(let h=0;h<16;h++)o.send([176|h,122,x?0:127])});$("man").textContent="Tuts manual: "+(x?"OFF":"ON");$("man").classList.toggle("on",x)}
+$("vo").onchange=()=>{if(!outs().length)return say("Sambungkan piano dulu.");suara()};
+$("man").onclick=()=>{if(!outs().length)return say("Sambungkan piano dulu.");manual(!mati)};
+addEventListener("pagehide",()=>{if(mati)manual(false)});
 let j=0,asal=-1;
-setInterval(()=>{if(mode!="play"||sumber||latih){asal=-1;return}if(asal!==t0){asal=t0;j=0}const batas=now()-t0+120,k=+$("kr").value/100;
+setInterval(()=>{if(mode!="play"||sumber||latih){asal=-1;return}if(asal!==t0){asal=t0;j=0;suara()}const batas=now()-t0+120,k=+$("kr").value/100;
  while(j<ev.length&&ev[j][0]<=batas){const[w,d]=ev[j++],h=d[0]&240,x=h==144&&d[2]?[d[0],d[1],Math.round(d[2]+(127-d[2])*k)]:d;outs().forEach(o=>o.send(x,t0+w))}},25);
 let latih=false;
 function bacaMidi(u){let p=0;const be=n=>{let v=0;while(n--)v=v*256+u[p++];return v},vl=()=>{let v=0,c;do{c=u[p++];v=v*128+(c&127)}while(c&128);return v};
