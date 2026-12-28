@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Piano PISANG</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><b>Versi 25</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih rekaman: <input id="f" type="file"></label><label>Keras <input id="kr" type="range" min="0" max="100" value="70"></label><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><b>Versi 26</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih rekaman: <input id="f" type="file"></label><label>Keras <input id="kr" type="range" min="0" max="100" value="70"></label><label>Dengar lewat <select id="ke"><option value="piano">Piano</option><option value="hp">Speaker HP (pelan)</option><option value="tws">TWS (keras, berisi)</option></select></label><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let au="",mr,aud,mulai=false,m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -22,10 +22,12 @@ let ac;
 let sumber="",buf,out,v={},held=new Set,ped=false;
 const N={C:0,"D#":3,"F#":6,A:9};
 $("play").onclick=e=>{latih=!!(e&&e.latih);stop();if(!ev.length)return say("Buka file rekaman dulu.");
- sumber=outs().length?"":au;if(!outs().length&&!au)return say("Sambungkan piano untuk memutar rekaman ini.");
+ const ke=$("ke").value;sumber=ke=="piano"&&outs().length?"":au;if(!sumber&&!outs().length)return say("Sambungkan piano untuk memutar rekaman ini.");if(ke!="piano"&&!au)return say("Rekaman ini tidak punya audio, pilih Dengar lewat: Piano.");
  aud=sumber?new Audio(sumber):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  if(!sumber)outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,7,127]);o.send([176|h,11,127])}});
- if(aud){ac=ac||new AudioContext();ac.resume();const q=ac.createGain(),k=ac.createDynamicsCompressor();q.gain.value=2+$("kr").value/12;k.threshold.value=-3;k.ratio.value=20;k.knee.value=0;ac.createMediaElementSource(aud).connect(q);q.connect(k);k.connect(ac.destination)}
+ if(aud){ac=ac||new AudioContext();ac.resume();const src=ac.createMediaElementSource(aud),q=ac.createGain();
+  if(ke=="hp"){q.gain.value=.5;src.connect(q);q.connect(ac.destination)}
+  else{const bas=ac.createBiquadFilter(),k=ac.createDynamicsCompressor();bas.type="lowshelf";bas.frequency.value=200;bas.gain.value=6;q.gain.value=ke=="tws"?4:1+$("kr").value/25;k.threshold.value=-6;k.ratio.value=12;k.knee.value=4;src.connect(bas);bas.connect(q);q.connect(k);k.connect(ac.destination)}}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar audio rekaman piano…":"Memutar lewat suara piano…")};
 $("stop").onclick=stop;
 let latih=false;
