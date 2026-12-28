@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Piano PISANG</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><b>Versi 34</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih file (.txt / .mid): <input id="f" type="file"></label><label>Dengar lewat <select id="ke"><option value="piano">Piano</option><option value="audio">Audio rekaman</option></select></label><label>Suara <select id="vo"><option value="">Jangan ubah</option><option value="0">Grand piano</option><option value="4">Piano elektrik</option><option value="6">Harpsichord</option><option value="19">Organ</option><option value="48">String</option></select></label><button id="man">Tuts manual: ON</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><b>Versi 35</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih file (.txt / .mid): <input id="f" type="file"></label><label>Mode <select id="ke"><option value="piano">Piano tersambung</option><option value="tanpa">Tanpa piano</option><option value="audio">Audio rekaman</option></select></label><label>Suara <select id="vo"><option value="">Jangan ubah</option><option value="0">Grand piano</option><option value="4">Piano elektrik</option><option value="6">Harpsichord</option><option value="19">Organ</option><option value="48">String</option></select></label><button id="man">Tuts manual: ON</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let au="",mr,aud,mulai=false,m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -22,9 +22,9 @@ let ac;
 let sumber="",buf,out,v={},held=new Set,ped=false;
 const N={C:0,"D#":3,"F#":6,A:9};
 $("play").onclick=async e=>{latih=!!(e&&e.latih);stop();if(!ev.length)return say("Buka file rekaman dulu.");
- const ke=$("ke").value;sumber=ke=="piano"&&outs().length?"":au;if(!sumber&&!outs().length&&!latih)return say("Sambungkan piano untuk memutar rekaman ini.");if(ke!="piano"&&!au)return say("Rekaman ini tidak punya audio, pilih Dengar lewat: Piano.");
+ const ke=$("ke").value;sumber=ke=="audio"?au:"";if(ke=="audio"&&!au)return say("Rekaman ini tidak punya audio.");if(ke=="piano"&&!outs().length&&!latih)return say("Piano belum tersambung. Pilih Mode: Tanpa piano.");if(ke=="tanpa"){say("Memuat suara piano…");try{await siapkan()}catch(e){return say("sampel.js gagal dimuat.")}}tanpa=ke=="tanpa";
  aud=null;if(sumber){aud=new Audio(sumber)}if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
- mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar audio rekaman piano…":"Memutar lewat suara piano…")};
+ mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar audio rekaman piano…":tanpa?"Memutar tanpa piano…":"Memutar lewat suara piano…")};
 $("stop").onclick=()=>{stop();setTimeout(()=>{if(!mode)quiet()},200)};
 function suara(){if($("vo").value==="")return;const v=+$("vo").value;outs().forEach(o=>{for(let h=0;h<16;h++)o.send([192|h,v])})}
 let mati=false;
@@ -33,9 +33,21 @@ $("vo").onchange=()=>{if(!outs().length)return say("Sambungkan piano dulu.");sua
 $("man").onclick=()=>{if(!outs().length)return say("Sambungkan piano dulu.");manual(!mati)};
 addEventListener("pagehide",()=>{if(mati)manual(false)});
 let j=0,asal=-1;
-setInterval(()=>{if(mode!="play"||sumber||latih){asal=-1;return}if(asal!==t0){asal=t0;j=0;suara()}const batas=now()-t0+120;
+setInterval(()=>{if(mode!="play"||sumber||latih||tanpa){asal=-1;return}if(asal!==t0){asal=t0;j=0;suara()}const batas=now()-t0+120;
  while(j<ev.length&&ev[j][0]<=batas){const[w,d]=ev[j++],h=d[0]&240,x=d;outs().forEach(o=>o.send(x,t0+w))}},25);
-let latih=false;
+let latih=false,tanpa=false,B,ac2,keluar,daftar=[],h=0,dari=-1,bunyi=new Set;
+function muatSkrip(){return window.S?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement("script");e.src="sampel.js";e.onload=ok;e.onerror=no;document.head.append(e)})}
+async function siapkan(){if(!ac2){ac2=new AudioContext();keluar=ac2.createDynamicsCompressor();keluar.threshold.value=-8;keluar.connect(ac2.destination)}await ac2.resume();
+ if(!B){await muatSkrip();const t={},N={C:0,"D#":3,"F#":6,A:9};for(const k in S){const x=k.match(/^([A-G]#?)(\d)/);t[12*(+x[2]+1)+N[x[1]]]=await ac2.decodeAudioData(Uint8Array.from(atob(S[k]),c=>c.charCodeAt(0)).buffer)}B=t}
+ /* panjang tiap nada, diperpanjang oleh pedal */
+ const tahan=[];let p=null;for(const[w,d]of ev)if((d[0]&240)==176&&d[1]==64){if(d[2]>=64){if(p===null)p=w}else if(p!==null){tahan.push([p,w]);p=null}}if(p!==null)tahan.push([p,len]);
+ const buka={};daftar=[];let q=0;for(const[w,d]of ev){const s=d[0]&240,n=d[1];if(s!=144&&s!=128)continue;if(buka[n]){buka[n].e=w;delete buka[n]}if(s==144&&d[2]){const o={n,w,v:d[2],e:len};buka[n]=o;daftar.push(o)}}
+ for(const o of daftar){while(q<tahan.length&&tahan[q][1]<o.e)q++;let k=q;while(k>0&&tahan[k-1][1]>=o.e)k--;const z=tahan[k];if(z&&z[0]<=o.e&&o.e<z[1])o.e=z[1]}}
+function diam(){for(const x of bunyi)try{x.stop()}catch(e){}bunyi.clear()}
+setInterval(()=>{if(mode!="play"||!tanpa||latih){if(dari!==-1){diam();dari=-1}return}if(dari!==t0){diam();dari=t0;h=0}const t=now()-t0;
+ while(h<daftar.length&&daftar[h].w<=t+200){const o=daftar[h++],kunci=Object.keys(B),r=kunci.reduce((a,b)=>Math.abs(b-o.n)<Math.abs(a-o.n)?b:a),mulaiS=ac2.currentTime+Math.max(0,o.w-t)/1000,akhir=mulaiS+Math.max(80,o.e-o.w)/1000,x=o.v/127,sr=ac2.createBufferSource(),g=ac2.createGain();
+  sr.buffer=B[r];sr.playbackRate.value=Math.pow(2,(o.n-r)/12);g.gain.value=.05+x*x*.5;g.gain.setTargetAtTime(0,akhir,.1);sr.connect(g);g.connect(keluar);
+  if(bunyi.size>=48){const lama=bunyi.values().next().value;bunyi.delete(lama);try{lama.stop(mulaiS)}catch(e){}}bunyi.add(sr);sr.onended=()=>bunyi.delete(sr);sr.start(mulaiS);sr.stop(akhir+.6)}},25);
 function bacaMidi(u){let p=0;const be=n=>{let v=0;while(n--)v=v*256+u[p++];return v},vl=()=>{let v=0,c;do{c=u[p++];v=v*128+(c&127)}while(c&128);return v};
  if(be(4)!=0x4d546864)throw 0;const hl=be(4);be(2);const nt=be(2),div=be(2);if(div&0x8000)throw 0;p=8+hl;const all=[];
  for(let tr=0;tr<nt&&p+8<=u.length;){const id=be(4),n=be(4),end=Math.min(u.length,p+n);if(id!=0x4d54726b){p=end;continue}tr++;let tk=0,st=0;
