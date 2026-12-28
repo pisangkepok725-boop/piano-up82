@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Piano PISANG</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih rekaman: <input id="f" type="file"></label><label>Volume <input id="kr" type="range" min="100" max="200" value="140"></label><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><b>Versi 25</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih rekaman: <input id="f" type="file"></label><label>Keras <input id="kr" type="range" min="0" max="100" value="70"></label><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let au="",mr,aud,mulai=false,m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -25,7 +25,7 @@ $("play").onclick=e=>{latih=!!(e&&e.latih);stop();if(!ev.length)return say("Buka
  sumber=outs().length?"":au;if(!outs().length&&!au)return say("Sambungkan piano untuk memutar rekaman ini.");
  aud=sumber?new Audio(sumber):null;if(aud){aud.muted=true;aud.play().then(()=>{aud.pause();aud.currentTime=0;aud.muted=false}).catch(()=>{aud.muted=false})}
  if(!sumber)outs().forEach(o=>{for(let h=0;h<16;h++){o.send([176|h,7,127]);o.send([176|h,11,127])}});
- if(aud){ac=ac||new AudioContext();ac.resume();const q=ac.createGain(),k=ac.createDynamicsCompressor();q.gain.value=$("kr").value/50;k.threshold.value=-3;k.ratio.value=20;k.knee.value=0;ac.createMediaElementSource(aud).connect(q);q.connect(k);k.connect(ac.destination)}
+ if(aud){ac=ac||new AudioContext();ac.resume();const q=ac.createGain(),k=ac.createDynamicsCompressor();q.gain.value=2+$("kr").value/12;k.threshold.value=-3;k.ratio.value=20;k.knee.value=0;ac.createMediaElementSource(aud).connect(q);q.connect(k);k.connect(ac.destination)}
  mulai=false;mode="play";i=0;t0=now()+3000;$("play").classList.add("on");say(sumber?"Memutar audio rekaman piano…":"Memutar lewat suara piano…")};
 $("stop").onclick=stop;
 let latih=false;
@@ -56,7 +56,7 @@ function ukur(){const w0=c.clientWidth,h0=c.clientHeight;if(!w0||!h0)return;W=c.
 if(window.ResizeObserver)new ResizeObserver(ukur).observe(c);addEventListener("resize",ukur);
 function frame(){requestAnimationFrame(frame);if(!W){ukur();return}
  const t=mode?now()-t0:0,px=Y/3000;
- if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(latih){}else if(!sumber){outs().forEach(o=>o.send(s==144&&d[2]?[d[0],d[1],Math.min(127,Math.round(d[2]*$("kr").value/100))]:d))}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
+ if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(latih){}else if(!sumber){outs().forEach(o=>o.send(s==144&&d[2]?[d[0],d[1],Math.round(d[2]+(127-d[2])*$("kr").value/100)]:d))}if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
  if(!mode&&!live.length&&!down.size&&!kotor)return;kotor=!!(mode||live.length||down.size);
  g.clearRect(0,0,W,H);
  if(mode=="play"){for(const o of notes){const e=o.e??t;if(o.s>t+3000||e<t)continue;const q=pos[o.n];if(q)bar(o.n,q,Y-(e-t)*px,(e-o.s)*px,Y)}}
