@@ -1,7 +1,7 @@
 <!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#120e0c"><title>Piano PISANG</title><style>
 html,body{height:100%;margin:0;background:#120e0c;color:#f3ead9;font:15px Georgia,serif}body{display:flex;flex-direction:column}
 #bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-items:center;border-bottom:3px solid #8e2430}button{font:inherit;padding:10px 14px;border:0;border-radius:4px;background:#f3ead9;color:#120e0c}button.on{background:#c0394a;color:#fff}canvas{flex:1;width:100%;min-height:0}
-</style></head><body><div id="bar"><b>Versi 36</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih file (.txt / .mid): <input id="f" type="file"></label><label>Mode <select id="ke"><option value="piano">Piano tersambung</option><option value="tanpa">Tanpa piano</option><option value="audio">Audio rekaman</option></select></label><label>Suara <select id="vo"><option value="">Jangan ubah</option><option value="0">Grand piano</option><option value="4">Piano elektrik</option><option value="6">Harpsichord</option><option value="19">Organ</option><option value="48">String</option></select></label><button id="man">Tuts manual: ON</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
+</style></head><body><div id="bar"><b>Versi 37</b><button id="con">Sambungkan</button><button id="rec">Rekam</button><button id="play">Putar</button><button id="stop">Berhenti</button><label>Pilih file (.txt / .mid): <input id="f" type="file"></label><label>Mode <select id="ke"><option value="piano">Piano tersambung</option><option value="tanpa">Tanpa piano</option><option value="audio">Audio rekaman</option></select></label><label>Suara <select id="vo"><option value="">Jangan ubah</option><option value="0">Grand piano</option><option value="4">Piano elektrik</option><option value="6">Harpsichord</option><option value="19">Organ</option><option value="48">String</option></select></label><button id="man">Tuts manual: ON</button><button id="save">Simpan</button><button id="share">Bagikan</button><button id="mid">Simpan MIDI</button><span id="st">Ketuk Buka, lalu Putar.</span></div><canvas id="c"></canvas>
 <script>
 const $=i=>document.getElementById(i),c=$("c"),g=c.getContext("2d"),say=t=>$("st").textContent=t;
 let au="",mr,aud,mulai=false,m,mode="",t0=0,ev=[],notes=[],open={},i=0,len=0,down=new Set;
@@ -64,12 +64,18 @@ $("f").onchange=async()=>{const f=$("f").files[0];if(!f)return;stop();try{const 
  if(!Array.isArray(d.ev)||!Array.isArray(d.notes))throw 0;ev=d.ev;notes=d.notes;len=d.len;au=d.au||"";say(f.name+" dibuka. Ketuk Putar.")}catch(e){say("File ini bukan rekaman atau MIDI yang bisa dibaca.")}$("f").value=""};
 let sp=[],live=[];
 const nama=n=>["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"][n%12]+(Math.floor(n/12)-1);
-const warna=(n,a)=>`hsla(${(n-21)*360/88},100%,62%,${a})`;
+const warna=(n,a)=>[1,3,6,8,10].includes(n%12)?`rgba(214,160,20,${a})`:`rgba(255,205,55,${a})`;
+let petirKe=0;
 let riak=[],lama=new Set;
+function petir(x,y,x2,y2,gerak){g.beginPath();g.moveTo(x,y);const k=Math.max(2,Math.min(8,Math.hypot(x2-x,y2-y)/14|0));
+ for(let i=1;i<k;i++)g.lineTo(x+(x2-x)*i/k+(Math.random()-.5)*gerak,y+(y2-y)*i/k+(Math.random()-.5)*gerak);g.lineTo(x2,y2);
+ g.strokeStyle="rgba(120,190,255,.45)";g.lineWidth=4;g.stroke();g.strokeStyle="#eef8ff";g.lineWidth=1;g.stroke()}
 function bar(n,p,top,h,Y){if(top>=Y||top+h<=0)return;h=Math.max(4,Math.min(h,Y-top));const x=p[0],w=p[1];
- g.fillStyle=warna(n,.14);g.fillRect(x-4,top-4,w+8,h+8);g.fillStyle=warna(n,.35);g.fillRect(x-1,top-1,w+2,h+2);
- g.fillStyle=warna(n,1);g.fillRect(x+1,top,w-2,h);g.fillStyle="rgba(255,255,255,.75)";g.fillRect(x+w/2-1,top+2,2,Math.max(0,h-4));
- if(h>=14){g.fillStyle="#fff";g.font="11px sans-serif";g.textAlign="center";g.fillText(nama(n),x+w/2,top+h-3)}}
+ g.fillStyle="rgba(255,190,30,.16)";g.fillRect(x-4,top-4,w+8,h+8);g.fillStyle=warna(n,1);g.fillRect(x+1,top,w-2,h);
+ g.fillStyle="#8a5a00";g.fillRect(x+w-3,top,2,h);g.fillStyle="#fff3b0";g.fillRect(x+2,top,Math.max(2,w*.22),h);
+ const kilau=top+(now()/6+n*37)%(h+30)-15;if(kilau>top&&kilau<top+h-3){g.fillStyle="rgba(255,255,255,.9)";g.fillRect(x+1,kilau,w-2,3)}
+ if(petirKe++<30){petir(x-2,top,x-2,top+h,9);petir(x+w+2,top+h,x+w+2,top,9)}
+ if(h>=14){g.fillStyle="#3a2600";g.font="bold 11px sans-serif";g.textAlign="center";g.fillText(nama(n),x+w/2,top+h-3)}}
 const file=()=>new File([JSON.stringify({ev,notes,len,au})],"rekaman-piano.txt",{type:"text/plain"});
 function down_(f){const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
 const ada=()=>{stop();if(ev.length)return true;say("Belum ada rekaman.");return false};
@@ -95,11 +101,11 @@ function frame(){requestAnimationFrame(frame);if(!W){ukur();return}
  if(mode=="play"){if(aud&&!mulai&&t>=0){mulai=true;aud.play().catch(()=>say("Suara diblokir browser, ketuk Putar lagi."))}while(i<ev.length&&ev[i][0]<=t){const d=ev[i++][1],s=d[0]&240;if(s!=176)s==144&&d[2]?down.add(d[1]):down.delete(d[1])}if(t>len+500)stop()}
  for(const n of down)if(!lama.has(n)&&riak.length<24)riak.push({n,u:now()});lama=new Set(down);riak=riak.filter(r=>now()-r.u<700);
  if(!mode&&!live.length&&!down.size&&!riak.length&&!kotor)return;kotor=!!(mode||live.length||down.size||riak.length);
- g.clearRect(0,0,W,H);
+ g.clearRect(0,0,W,H);petirKe=0;
  if(mode=="play"){for(const o of notes){const e=o.e??t;if(o.s>t+3000||e<t)continue;const q=pos[o.n];if(q)bar(o.n,q,Y-(e-t)*px,(e-o.s)*px,Y)}}
  else{const u=now();if(live.length&&live[0].e!==null&&(u-live[0].e)*px>=Y)live=live.filter(o=>o.e===null||(u-o.e)*px<Y);for(const o of live){const q=pos[o.n];if(q)bar(o.n,q,Y-(u-o.s)*px,((o.e??u)-o.s)*px,Y)}}
- g.lineWidth=2;for(const r of riak){const q=pos[r.n];if(!q)continue;const f=(now()-r.u)/700;for(const d of [0,.25]){const z=f-d;if(z<0)continue;g.strokeStyle=warna(r.n,(1-f)*.9);g.beginPath();g.ellipse(q[0]+q[1]/2,Y,8+z*70,3+z*22,0,Math.PI,2*Math.PI);g.stroke()}}
- g.fillStyle="rgba(80,220,255,.8)";g.fillRect(0,Y-2,W,2);
+ for(const r of riak.slice(-8)){const q=pos[r.n];if(!q)continue;const f=(now()-r.u)/700;if(f>.5)continue;const cx=q[0]+q[1]/2;for(let i=0;i<3;i++)petir(cx,Y,cx+(Math.random()-.5)*90,Y-15-Math.random()*55*(1-f),12)}
+ g.fillStyle="rgba(255,200,40,.9)";g.fillRect(0,Y-2,W,2);
  g.drawImage(kb,0,Y);
  if(down.size){for(const n of down)if(pos[n]&&!black(n)){g.fillStyle=warna(n,1);g.fillRect(pos[n][0],Y,pos[n][1]-1,K)}
   for(let n=22;n<=108;n++)if(black(n)){g.fillStyle=down.has(n)?warna(n,1):"#000";g.fillRect(pos[n][0],Y,pos[n][1]-1,K*.6)}}}
